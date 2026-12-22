@@ -140,9 +140,19 @@ const CSS = `
   animation:bq-blink 1s steps(1) infinite;}
 @keyframes bq-blink{0%,50%{opacity:1}50.01%,100%{opacity:0}}
 .bq-line:first-child{color:#ffe7f2;}
-.bq-q{margin-top:22px;opacity:0;transform:translateY(12px);
-  transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1);}
-.bq-q.is-on{opacity:1;transform:none;}
+.bq-q{display:none;margin-top:22px;opacity:0;transform:translateY(16px);
+  transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1);}
+.bq-q.is-on{display:block;}
+.bq-q.is-on.is-shown{opacity:1;transform:none;}
+.bq-q.is-out{opacity:0 !important;transform:translateY(-14px) !important;
+  transition:opacity .32s ease,transform .32s ease !important;}
+.bq-dots{display:flex;gap:8px;justify-content:center;align-items:center;
+  margin:16px 0 2px;opacity:0;transition:opacity .6s ease;}
+.bq-dots.is-on{opacity:1;}
+.bq-dot{width:7px;height:7px;border-radius:999px;background:rgba(255,255,255,.22);
+  transition:background .4s ease,width .4s ease;}
+.bq-dot.is-done{background:rgba(240,162,198,.55);}
+.bq-dot.is-now{background:#f0a2c6;width:18px;}
 .bq-qtext{font-size:clamp(17px,4.9vw,20px);font-weight:600;line-height:1.9;color:#ffd9ea;margin:0 0 12px;}
 .bq-answers{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:stretch;padding:0 2px;}
 .bq-ans{-webkit-appearance:none;appearance:none;font:inherit;cursor:pointer;
@@ -994,6 +1004,9 @@ function mountBouquet(root, cfg) {
   linesEl.className = 'bq-lines';
   linesEl.setAttribute('aria-live', 'polite');
   head.appendChild(linesEl);
+  const dotsEl = document.createElement('div');
+  dotsEl.className = 'bq-dots';
+  head.appendChild(dotsEl);
   const questionsEl = document.createElement('div');
   questionsEl.className = 'bq-questions';
   head.appendChild(questionsEl);
@@ -1056,13 +1069,13 @@ function mountBouquet(root, cfg) {
         b.classList.add('is-chosen');
         reply.textContent = a.reply;
         requestAnimationFrame(() => reply.classList.add('is-on'));
+        setTimeout(() => reply.classList.add('is-on'), 70);
         const next = qBlocks[qi + 1];
+        const hold = reduced ? 900 : 2000;
         if (next) {
-          at(reduced ? 500 : 1100, () => { next.classList.add('is-on'); armCta(); });
-          /* the answered question folds away so the page never grows past the screen */
-          at(reduced ? 1100 : 2600, () => foldAway(box));
+          at(hold, () => { hideQ(box, () => { updateDots(qi + 1); showQ(next); }); });
         } else {
-          at(reduced ? 500 : 1200, showCta);
+          at(hold, () => { hideQ(box, () => { dotsEl.classList.remove('is-on'); showCta(); }); });
         }
       });
       answers.appendChild(b);
@@ -1073,6 +1086,38 @@ function mountBouquet(root, cfg) {
     questionsEl.appendChild(box);
     return box;
   });
+
+  if (qBlocks.length > 1) {
+    qBlocks.forEach((_, i) => {
+      const d = document.createElement('span');
+      d.className = 'bq-dot' + (i === 0 ? ' is-now' : '');
+      dotsEl.appendChild(d);
+    });
+  }
+
+  function updateDots(i) {
+    const ds = dotsEl.children;
+    for (let k = 0; k < ds.length; k++) {
+      ds[k].classList.toggle('is-done', k < i);
+      ds[k].classList.toggle('is-now', k === i);
+    }
+  }
+
+  function showQ(el) {
+    el.classList.remove('is-out', 'is-shown');
+    el.classList.add('is-on');
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-shown')));
+    setTimeout(() => el.classList.add('is-shown'), 70);
+    dotsEl.classList.add('is-on');
+  }
+
+  function hideQ(el, done) {
+    el.classList.add('is-out');
+    at(reduced ? 140 : 360, () => {
+      el.classList.remove('is-on', 'is-shown', 'is-out');
+      if (done) done();
+    });
+  }
 
   let ctaTimer = 0;
 
@@ -1105,11 +1150,7 @@ function mountBouquet(root, cfg) {
     at(reduced ? 1200 : 1400, bringCtaIntoView);
   }
 
-  /* if she stalls, the offer to open the gift still arrives */
-  function armCta() {
-    clearTimeout(ctaTimer);
-    ctaTimer = setTimeout(showCta, reduced ? 5000 : 14000);
-  }
+  /* the gift button appears only after the last question is answered */
 
   /* canvas --------------------------------------------------------------- */
   const ctx = canvas.getContext('2d');
@@ -1436,7 +1477,7 @@ function mountBouquet(root, cfg) {
   function afterWords() {
     const delay = reduced ? 300 : 700;
     if (qBlocks.length) {
-      at(delay, () => { qBlocks[0].classList.add('is-on'); armCta(); });
+      at(delay, () => { updateDots(0); showQ(qBlocks[0]); });
     } else {
       at(delay, showCta);
     }
@@ -1465,14 +1506,8 @@ function mountBouquet(root, cfg) {
     finaleStarted = true;
     ctaEl.classList.remove('is-on');
     ctaEl.style.display = 'none';
-    // the answered questions fold away so the bouquet gets the screen
-    questionsEl.style.maxHeight = questionsEl.scrollHeight + 'px';
-    questionsEl.style.overflow = 'hidden';
-    requestAnimationFrame(() => {
-      questionsEl.style.transition = 'max-height .8s ease, opacity .7s ease';
-      questionsEl.style.maxHeight = '0px';
-      questionsEl.style.opacity = '0';
-    });
+    dotsEl.classList.remove('is-on');
+    questionsEl.style.display = 'none';
     tail.style.display = 'block';
     stage.style.display = 'block';
     layout();
@@ -1500,8 +1535,13 @@ function mountBouquet(root, cfg) {
     finaleStarted = false;
     introEl.classList.remove('is-on', 'is-typing');
     lineEls.forEach((el) => el.classList.remove('is-on', 'is-typing'));
+    dotsEl.classList.remove('is-on');
+    Array.prototype.forEach.call(dotsEl.children, (d, i) => {
+      d.classList.toggle('is-now', i === 0);
+      d.classList.remove('is-done');
+    });
     qBlocks.forEach((box) => {
-      box.classList.remove('is-on');
+      box.classList.remove('is-on', 'is-shown', 'is-out');
       box.querySelectorAll('.bq-ans').forEach((b) => {
         b.disabled = false;
         b.classList.remove('is-chosen', 'is-faded');
@@ -1515,6 +1555,7 @@ function mountBouquet(root, cfg) {
     });
     ctaEl.classList.remove('is-on');
     ctaEl.style.display = '';
+    questionsEl.style.display = '';
     questionsEl.style.transition = '';
     questionsEl.style.maxHeight = '';
     questionsEl.style.overflow = '';
