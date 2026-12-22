@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08060c">
+<meta name="description" content="هدية صغيرة">
+<title>هدية</title>
+<style>
+  html,body{margin:0;padding:0;background:#08060c;min-height:100%;}
+  #root{min-height:100vh;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+/* ============================================================================
+   النصوص النهائية — عدّل من هنا وبس
+   ----------------------------------------------------------------------------
+   ترتيب الصفحة: سطر ترحيبي → رسالته (السطور) → الأسئلة → الهدية بتتجمّع في
+   الآخر → السطر الأخير.
+
+   السطور بتتكتب حرف حرف. الأسئلة: كل سؤال ليه إجابتين، وكل إجابة ليها رد.
+   ⚠️ ممنوع أي نص قبل ظهور الهدية يذكر البوكيه أو الورد.
+   ========================================================================= */
+
+const CONFIG = {
+  // ── شكل الباقة ──────────────────────────────────────────────────────────
+  variant: 'pinkwhite',
+
+  // ── سطر ترحيبي قصير: أول حاجة بتظهر ─────────────────────────────────────
+  intro: 'اقريها للآخر… في حاجة مستنياكي.',
+
+  // ── رسالته: بتتكتب سطر ورا سطر ──────────────────────────────────────────
+  lines: [
+    'رحمتي…',
+    'أجمل وأحن واحدة في الدنيا كلها.',
+    'إنتِ نور عيني وسندي الوحيد.',
+    'حبيت الشهر الـ١٥ يبقى فيه هدية بسيطة كده… لحب عمري.',
+  ],
+
+  // ── الأسئلة: كل سؤال بيتفتح بعد ما تجاوبي على اللي قبله ─────────────────
+  questions: [
+    {
+      q: 'تفتكري الهدية اللي في الآخر دي إيه؟',
+      answers: [
+        { label: 'حاجة غالية', reply: 'قربية… بس مش هي.' },
+        { label: 'حاجة إنت عملتها', reply: 'قربية… بس مش هي.' },
+        { label: 'حاجة ملهاش تمن', reply: 'قربية… بس مش هي.' },
+        { label: 'معرفش', reply: 'قربية… بس مش هي.' },
+      ],
+    },
+    {
+      q: 'تفتكري الهدية دي عندك حاجة زيها ولا لأ؟',
+      answers: [
+        { label: 'عندي', reply: 'يبقى دي هتفرق.' },
+        { label: 'لأ مفيش', reply: 'يبقى دي هتفرق.' },
+        { label: 'عندي حاجة قريبة منها', reply: 'يبقى دي هتفرق.' },
+      ],
+    },
+    {
+      q: 'تلميح: حاجة مش هتقدري تمسكيها في إيدك.',
+      answers: [
+        { label: 'طب إزاي؟', reply: 'استني شوية كمان.' },
+        { label: 'وريني بسرعة', reply: 'استني شوية كمان.' },
+        { label: 'فهمت', reply: 'استني شوية كمان.' },
+        { label: 'مش فهمت حاجة', reply: 'استني شوية كمان.' },
+      ],
+    },
+    {
+      q: 'سؤال أخير: لو الهدية دي فضلت معاكي على طول، هتزهقي منها؟',
+      answers: [
+        { label: 'عمرها', reply: 'خلاص… يبقى تستاهليها.' },
+        { label: 'ممكن بعد سنين', reply: 'خلاص… يبقى تستاهليها.' },
+        { label: 'مش عارفة', reply: 'خلاص… يبقى تستاهليها.' },
+        { label: 'هزهق لو مش حلوة', reply: 'خلاص… يبقى تستاهليها.' },
+      ],
+    },
+  ],
+
+  // ── زر بيفتح الهدية (زرار، مش جزء من الرسالة) ──────────────────────────
+  finaleLabel: 'افتحي الهدية',
+
+  // ── السطر الأخير: بيظهر بعد ما الهدية تخلص ─────────────────────────────
+  closing: 'أنا بحبك يا رحمه.',
+
+  // ── زر الإعادة ─────────────────────────────────────────────────────────
+  replayLabel: 'شوفيها تاني',
+};
+
+/* ============================================================================
+   Digital bouquet — voxel bouquet, butterfly, message, playful questions.
+   Plain JS, no dependencies. Used by both the hosted page and the single-file
+   HTML export, so the two always look identical.
+
+   mountBouquet(rootElement, CONFIG) -> destroy()
+   ========================================================================== */
+
+const CSS = `
+.bq-root{
+  --bq-bg:#08060c; --bq-ink:#f7ecf2; --bq-dim:#c9aec0; --bq-pink:#f0a2c6;
+  --bq-line:rgba(255,255,255,.16); --bq-glow:rgba(255,150,200,.16);
+  background:var(--bq-bg); color:var(--bq-ink);
+  font-family:"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",-apple-system,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  min-height:100%; overflow-x:hidden;
+}
+.bq-root *{box-sizing:border-box;}
+.bq-stage{position:relative;width:100%;height:clamp(300px,106vw,500px);overflow:hidden;
+  opacity:0;transition:opacity .9s ease;}
+.bq-stage.is-on{opacity:1;}
+.bq-stage{scroll-margin-top:10px;}
+.bq-stage canvas{display:block;width:100%;height:100%;}
+@media (max-height:700px){ .bq-stage{height:clamp(210px,74vw,320px);} }
+.bq-vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 78% at 50% 42%,rgba(0,0,0,0) 38%,rgba(8,6,12,.55) 82%,var(--bq-bg) 100%);}
+.bq-body{position:relative;z-index:2;max-width:560px;margin:0 auto;
+  padding:2px 24px 38px;text-align:center;}
+.bq-head{padding-top:clamp(30px,9vw,54px);padding-bottom:8px;}
+.bq-tail{padding-top:6px;}
+.bq-intro{font-size:clamp(15px,4.2vw,17px);line-height:1.95;color:#ffd9ea;margin:0 0 18px;
+  opacity:0;transform:translateY(10px);
+  transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1);}
+.bq-intro.is-on{opacity:1;transform:none;}
+.bq-cta{-webkit-appearance:none;appearance:none;font:inherit;cursor:pointer;
+  margin-top:26px;padding:14px 26px;min-height:48px;border-radius:999px;
+  font-size:clamp(14px,3.9vw,16px);color:#ffe9f4;
+  background:rgba(240,162,198,.14);border:1px solid rgba(240,162,198,.55);
+  opacity:0;transform:translateY(10px);pointer-events:none;
+  transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1),background .3s ease;}
+.bq-cta.is-on{opacity:1;transform:none;pointer-events:auto;}
+.bq-cta:active{transform:scale(.97);}
+.bq-lines{display:flex;flex-direction:column;gap:2px;}
+.bq-line{font-size:clamp(16px,4.5vw,19px);line-height:2.05;letter-spacing:.1px;
+  color:var(--bq-ink);opacity:0;transform:translateY(10px);
+  transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.2,1);}
+.bq-line.is-on{opacity:1;transform:none;}
+.bq-line.is-typing::after,.bq-intro.is-typing::after{content:'';display:inline-block;width:2px;height:.95em;
+  margin-inline-start:3px;vertical-align:-.12em;background:#ffd9ea;
+  animation:bq-blink 1s steps(1) infinite;}
+@keyframes bq-blink{0%,50%{opacity:1}50.01%,100%{opacity:0}}
+.bq-line:first-child{color:#ffe7f2;}
+.bq-q{margin-top:22px;opacity:0;transform:translateY(12px);
+  transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1);}
+.bq-q.is-on{opacity:1;transform:none;}
+.bq-qtext{font-size:clamp(15px,4.2vw,17px);line-height:1.95;color:#ffd9ea;margin:0 0 12px;}
+.bq-answers{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:stretch;padding:0 2px;}
+.bq-ans{-webkit-appearance:none;appearance:none;font:inherit;cursor:pointer;
+  font-size:clamp(14px,3.9vw,16px);line-height:1.2;color:var(--bq-ink);
+  background:rgba(255,255,255,.045);border:1px solid var(--bq-line);
+  border-radius:999px;padding:13px 18px;min-height:46px;
+  max-width:100%;text-align:center;flex:0 1 auto;
+  transition:background .35s ease,border-color .35s ease,transform .2s ease,opacity .45s ease,color .35s ease;}
+.bq-ans:active{transform:scale(.96);}
+.bq-ans.is-chosen{background:rgba(240,162,198,.20);border-color:rgba(240,162,198,.75);color:#ffe9f4;}
+.bq-ans.is-faded{opacity:.32;}
+.bq-reply{margin:14px 0 0;font-size:clamp(14px,3.9vw,16px);line-height:1.95;color:var(--bq-pink);
+  max-height:0;opacity:0;overflow:hidden;
+  transition:max-height .7s ease,opacity .7s ease;}
+.bq-reply.is-on{max-height:220px;opacity:1;}
+.bq-closing{margin-top:30px;font-size:clamp(15px,4.1vw,17px);line-height:2;color:#ffe7f2;
+  opacity:0;transform:translateY(10px);transition:opacity 1s ease,transform 1s ease;}
+.bq-closing.is-on{opacity:1;transform:none;}
+.bq-replay{display:inline-block;margin-top:26px;padding:12px 8px;border:0;background:none;
+  font:inherit;font-size:13px;letter-spacing:.4px;color:var(--bq-dim);
+  text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px;
+  cursor:pointer;opacity:0;transition:opacity .9s ease;}
+.bq-replay.is-on{opacity:.75;}
+@media (prefers-reduced-motion: reduce){
+  .bq-line,.bq-intro,.bq-cta,.bq-q,.bq-closing,.bq-replay{transition-duration:.25s;}
+}
+`;
+
+/* ── palettes: one per bouquet variant ───────────────────────────────────── */
+const PALETTES = {
+  /* the original: dusty-rose wrap, pink-white lilies */
+  lily: {
+    paper: [186, 118, 146], ribbon: [226, 178, 196],
+    leafA: [43, 100, 68], leafB: [86, 158, 104],
+    glow: [150, 60, 110], glow2: [80, 30, 70], shadow: [13, 7, 14],
+    baby: [255, 238, 246],
+    lily: { deep: [186, 44, 108], mid: [238, 150, 186], light: [252, 206, 226], tip: [255, 236, 244], edge: [255, 250, 253], throat: [146, 38, 88], stamen: [206, 112, 146], anther: [244, 170, 62] },
+    rose: { d: [104, 44, 64], m: [156, 76, 100], edge: [214, 146, 166], hi: [244, 196, 210] },
+    daisy: { petal: [255, 244, 248], edge: [255, 252, 253], heart: [246, 196, 92] },
+  },
+  /* A: pink and white lilies, mostly pink with a few white for light */
+  pinkwhite: {
+    paper: [186, 118, 146], ribbon: [226, 178, 196],
+    leafA: [43, 100, 68], leafB: [86, 158, 104],
+    glow: [150, 60, 110], glow2: [80, 30, 70], shadow: [13, 7, 14],
+    baby: [255, 240, 246],
+    lily: { deep: [186, 44, 108], mid: [238, 150, 186], light: [252, 206, 226], tip: [255, 236, 244], edge: [255, 250, 253], throat: [146, 38, 88], stamen: [206, 112, 146], anther: [244, 170, 62] },
+    lilyTones: {
+      white: { deep: [224, 206, 188], mid: [250, 243, 232], light: [255, 253, 248], tip: [255, 255, 254], edge: [255, 255, 255], throat: [222, 198, 152], stamen: [244, 228, 196], anther: [246, 190, 84] },
+    },
+    rose: { d: [104, 44, 64], m: [156, 76, 100], edge: [214, 146, 166], hi: [244, 196, 210] },
+    daisy: { petal: [255, 244, 248], edge: [255, 252, 253], heart: [246, 196, 92] },
+  },
+  /* B: white and cream lilies, warm gold sparkle */
+  cream: {
+    paper: [198, 176, 154], ribbon: [236, 210, 168],
+    leafA: [46, 92, 66], leafB: [92, 148, 100],
+    glow: [176, 140, 96], glow2: [88, 66, 44], shadow: [12, 10, 9],
+    baby: [255, 240, 206],
+    lily: { deep: [196, 164, 124], mid: [246, 230, 204], light: [255, 248, 236], tip: [255, 253, 246], edge: [255, 255, 250], throat: [206, 166, 96], stamen: [236, 206, 152], anther: [248, 196, 84] },
+    rose: { d: [188, 164, 132], m: [238, 224, 200], edge: [255, 248, 232], hi: [255, 253, 244] },
+    daisy: { petal: [255, 250, 238], edge: [255, 255, 252], heart: [238, 186, 78] },
+  },
+  /* B: deep pink and rose lilies, richer and more romantic */
+  blush: {
+    paper: [138, 62, 92], ribbon: [236, 176, 200],
+    leafA: [36, 84, 60], leafB: [74, 138, 92],
+    glow: [148, 40, 92], glow2: [76, 20, 50], shadow: [12, 6, 12],
+    baby: [255, 226, 240],
+    lily: { deep: [150, 18, 82], mid: [204, 58, 122], light: [236, 122, 164], tip: [248, 166, 194], edge: [252, 208, 224], throat: [118, 10, 58], stamen: [206, 78, 124], anther: [246, 178, 70] },
+    rose: { d: [96, 20, 56], m: [150, 48, 90], edge: [206, 112, 148], hi: [238, 172, 196] },
+    daisy: { petal: [255, 236, 246], edge: [255, 248, 252], heart: [246, 190, 92] },
+  },
+  /* C: red lilies, bolder and more classic */
+  red: {
+    paper: [116, 32, 50], ribbon: [226, 190, 150],
+    leafA: [30, 70, 48], leafB: [66, 122, 78],
+    glow: [132, 24, 34], glow2: [66, 14, 22], shadow: [10, 5, 8],
+    baby: [255, 228, 224],
+    lily: { deep: [148, 16, 30], mid: [204, 48, 50], light: [232, 94, 82], tip: [244, 140, 122], edge: [250, 184, 166], throat: [102, 8, 20], stamen: [212, 88, 82], anther: [242, 178, 68] },
+    rose: { d: [88, 12, 24], m: [146, 32, 44], edge: [200, 78, 78], hi: [230, 132, 116] },
+    daisy: { petal: [248, 222, 214], edge: [255, 240, 232], heart: [216, 152, 62] },
+  },
+};
+
+let PAL = PALETTES.lily;
+
+/* ── bouquet box in normalized units: u across, v up ─────────────────────── */
+const U0 = -1.36, U1 = 1.36, V0 = 0.0, V1 = 3.10;
+const NX = 130;
+const NY = Math.round(NX * (V1 - V0) / (U1 - U0));
+
+const mix = (a, b, t) => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  a[2] + (b[2] - a[2]) * t,
+];
+const shade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* deterministic pseudo random so the bouquet is the same every load */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/* ── voxel grid painter ──────────────────────────────────────────────────── */
+function createPainter() {
+  const cells = new Map();
+  const put = (u, v, col, z) => {
+    if (u < U0 || u >= U1 || v < V0 || v >= V1) return;
+    const i = Math.floor((u - U0) / (U1 - U0) * NX);
+    const j = Math.floor((v - V0) / (V1 - V0) * NY);
+    const row = NY - 1 - j;
+    if (i < 0 || i >= NX || row < 0 || row >= NY) return;
+    cells.set(row * NX + i, { i, row, c: col, z: z || 0 });
+  };
+  return { cells, put };
+}
+
+/* ── shapes ──────────────────────────────────────────────────────────────── */
+const DU = (U1 - U0) / NX * 0.6;
+const DV = (V1 - V0) / NY * 0.6;
+
+function paintWrap(put) {
+  const vKnot = 0.46, vTop = 1.80, halfTop = 0.76, halfKnot = 0.045;
+  const folds = [-0.62, -0.18, 0.26, 0.68];
+  for (let v = vKnot; v <= vTop; v += DV) {
+    const t = (v - vKnot) / (vTop - vKnot);
+    const half = halfKnot + (halfTop - halfKnot) * Math.pow(t, 0.80);
+    for (let u = -half; u <= half; u += DU) {
+      const s = u / half;
+      let k = 0.76 + 0.20 * Math.cos((s + 0.40) * 1.45);
+      k *= 0.70 + 0.44 * t;
+      for (const f of folds) {
+        const d = Math.abs(s - f);
+        if (d < 0.030) k *= 1 - 0.11 * t;
+        else if (d < 0.065) k *= 1 + 0.05 * t;
+      }
+      if (t > 0.93) k *= 1.14;
+      if (t > 0.86 && Math.abs(s) < 0.95) k *= 0.86;
+      if (Math.abs(s) > 0.93) k *= 0.80;
+      put(u, v, shade(PAL.paper, k), 0.15 + 0.10 * Math.cos(s * 1.2));
+    }
+  }
+}
+
+function paintBow(put) {
+  for (let v = 0.38; v <= 0.52; v += DV)
+    for (let u = -0.06; u <= 0.06; u += DU)
+      put(u, v, shade(PAL.ribbon, 0.84), 0.75);
+  for (const sign of [-1, 1]) {
+    for (let a = 0; a < Math.PI * 2; a += 0.10) {
+      for (let r = 0.18; r <= 1; r += 0.08) {
+        const u = sign * 0.20 + Math.cos(a) * 0.19 * r;
+        const v = 0.45 + Math.sin(a) * 0.11 * r;
+        const k = 0.68 + 0.46 * (0.5 - 0.5 * Math.cos(a)) * (0.55 + 0.45 * r);
+        put(u, v, shade(PAL.ribbon, k), 0.6 + 0.2 * r);
+      }
+    }
+  }
+  for (const sign of [-1, 1]) {
+    for (let t = 0; t <= 1; t += 0.025) {
+      const v = 0.42 - t * 0.38;
+      const u = sign * (0.02 + t * 0.13 + 0.02 * Math.sin(t * 3.4));
+      for (let w = -0.042; w <= 0.042; w += DU) {
+        const k = 0.64 + 0.32 * (1 - Math.abs(w) / 0.042);
+        put(u + w, v, shade(PAL.ribbon, k), 0.5);
+      }
+    }
+  }
+}
+
+function paintLeaf(put, cx, cy, ang, len, wid, z) {
+  for (let t = 0; t <= 1; t += 0.008) {
+    const w = wid * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.8);
+    for (let s = -1; s <= 1; s += 0.11) {
+      const along = len * t, side = s * w;
+      const u = cx + Math.cos(ang) * along - Math.sin(ang) * side;
+      const v = cy + Math.sin(ang) * along + Math.cos(ang) * side;
+      const vein = 1 - Math.abs(s);
+      const col = mix(PAL.leafA, PAL.leafB, 0.2 + 0.8 * vein * (0.3 + 0.7 * t));
+      put(u, v, col, z);
+    }
+  }
+}
+
+/* a soft dark disc behind each bloom keeps the flowers apart */
+function paintShadow(put, cx, cy, R, z) {
+  // a soft dark cup behind each bloom, seen only where blooms don't meet
+  const dark = PAL.shadow;
+  for (let a = 0; a < Math.PI * 2; a += 0.05)
+    for (let r = 0; r <= R * 1.0; r += 0.010)
+      put(cx + Math.cos(a) * r, cy + Math.sin(a) * r, dark, z);
+}
+
+function paintLily(put, cx, cy, R, rot, z, seed, pal) {
+  pal = pal || PAL.lily;
+  const rand = seeded(seed);
+  paintShadow(put, cx, cy, R * 1.02, z);
+
+  // pale petals with a magenta streak down the middle, like the reference
+  const petal = (ang, len, wid, lum) => {
+    const steps = 38;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const r = 0.09 * R + (len - 0.09 * R) * t;
+      const curve = 0.22 * Math.sin(Math.PI * t);
+      const w = wid * (0.05 + 0.95 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.62)), 0.72));
+      for (let j = -10; j <= 10; j++) {
+        const s = j / 10;
+        const a = ang + curve * 0.40;
+        const u = cx + Math.cos(a) * r + Math.cos(a + Math.PI / 2) * s * w;
+        const v = cy + Math.sin(a) * r + Math.sin(a + Math.PI / 2) * s * w;
+        const e = Math.abs(s);
+        let col = mix(pal.deep, pal.light, Math.pow(e, 0.55));
+        col = mix(shade(col, 0.70), col, 0.30 + 0.70 * Math.min(1, t * 1.5));
+        if (e > 0.95) col = mix(shade(col, 0.80), pal.edge, 0.35);
+        if (t > 0.88) col = mix(col, pal.edge, 0.35);
+        if (e < 0.16 && t > 0.25) col = shade(col, 0.94);
+        const jit = 0.95 + rand() * 0.10;
+        put(u, v, shade(col, jit * lum), z);
+      }
+    }
+  };
+
+  for (let k = 0; k < 3; k++) petal(rot + k * 2 * Math.PI / 3 + 0.56 + 0.06 * Math.sin(k + seed), R * 0.94, R * 0.33, 0.86);
+  for (let k = 0; k < 3; k++) petal(rot + k * 2 * Math.PI / 3 + 0.04 * Math.sin(k * 3 + seed), R, R * 0.34, 1.0);
+
+  for (let a2 = 0; a2 < Math.PI * 2; a2 += 0.10)
+    for (let r = 0; r <= 0.14 * R; r += 0.013 * R)
+      put(cx + Math.cos(a2) * r, cy + Math.sin(a2) * r, shade(pal.throat, 0.78 + 0.45 * (r / (0.14 * R))), z + 0.01);
+
+  for (let k = 0; k < 6; k++) {
+    const a2 = rot + k * Math.PI / 3 + 0.5;
+    for (let r = 0.11 * R; r <= 0.28 * R; r += 0.011 * R)
+      put(cx + Math.cos(a2) * r, cy + Math.sin(a2) * r, pal.stamen, z + 0.02);
+    const ax = cx + Math.cos(a2) * 0.30 * R, ay = cy + Math.sin(a2) * 0.30 * R;
+    for (let dx = -0.012; dx <= 0.012; dx += 0.007)
+      for (let dy = -0.012; dy <= 0.012; dy += 0.007)
+        put(ax + dx, ay + dy, shade(pal.anther, 0.88 + rand() * 0.22), z + 0.03);
+  }
+}
+
+function paintRose(put, cx, cy, R, z, pal) {
+  pal = pal || PAL.rose;
+  paintShadow(put, cx, cy, R, z);
+  for (let k = 0; k < 5; k++) {
+    const a0 = k * Math.PI / 2.5 + 0.35;
+    for (let t = 0; t <= 1; t += 0.018) {
+      const r = R * (0.42 + 0.58 * t);
+      const spread = 0.54 * (1 - 0.28 * t);
+      for (let s = -1; s <= 1; s += 0.09) {
+        const a = a0 + s * spread;
+        const rr = r * (1 - 0.05 * Math.abs(s));
+        let col = mix(pal.m, pal.edge, t * 0.85);
+        if (Math.abs(s) > 0.82) col = mix(col, pal.hi, 0.40);
+        if (t > 0.9) col = shade(col, 0.92);
+        put(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, shade(col, 0.94 + 0.12 * (1 - Math.abs(s))), z);
+      }
+    }
+  }
+  for (let a = 0; a < Math.PI * 2; a += 0.08) {
+    for (let r = 0; r <= R * 0.52; r += 0.011) {
+      const sp = r / (R * 0.52);
+      const col = mix(pal.d, pal.m, 0.25 + 0.75 * Math.abs(Math.sin(a * 2.0 + sp * 5.2)));
+      put(cx + Math.cos(a) * r, cy + Math.sin(a) * r, shade(col, 0.88 + 0.24 * (1 - sp)), z + 0.01);
+    }
+  }
+}
+
+const BABY_SPOTS = [
+  [-1.00, 2.12], [-0.92, 2.48], [-0.58, 2.62], [-0.06, 2.44], [0.20, 2.56],
+  [0.66, 2.42], [0.98, 2.22], [0.70, 2.88], [-0.42, 2.92], [0.26, 2.94],
+  [-0.78, 1.84], [0.90, 1.82],
+];
+
+const BABY_SPOTS_FULL = [
+  [-1.08, 1.98], [-0.98, 2.26], [-1.10, 2.44], [-0.94, 2.66], [-0.62, 2.88],
+  [-0.30, 2.96], [0.06, 3.02], [0.42, 2.94], [0.72, 2.86], [0.96, 2.64],
+  [1.10, 2.42], [1.00, 2.18], [0.90, 1.92], [-0.86, 1.84], [0.06, 1.80],
+  [-0.24, 2.44], [0.26, 2.42], [-0.56, 2.32], [0.60, 2.30], [0.00, 2.66],
+  [-0.16, 2.24], [0.18, 2.84], [-0.74, 2.56], [0.76, 2.54],
+];
+
+function paintBaby(put, spots) {
+  const rand = seeded(77);
+  spots = spots || BABY_SPOTS;
+  for (const [u, v] of spots) {
+    const r = 0.026 + rand() * 0.012;
+    for (let a2 = 0; a2 < Math.PI * 2; a2 += 0.45) {
+      for (let rr = r * 0.55; rr <= r; rr += 0.007)
+        put(u + Math.cos(a2) * rr, v + Math.sin(a2) * rr, shade(PAL.baby, 0.88 + rand() * 0.12), 0.95);
+    }
+    put(u, v, [255, 252, 254], 0.96);
+  }
+}
+
+
+/* a small round-petalled flower, for shape variety */
+function paintDaisy(put, cx, cy, R, rot, z, pal) {
+  pal = pal || PAL.daisy;
+  paintShadow(put, cx, cy, R * 1.02, z);
+  const petals = 9;
+  for (let k = 0; k < petals; k++) {
+    const a0 = rot + k * 2 * Math.PI / petals;
+    for (let t = 0.20; t <= 1; t += 0.025) {
+      const r = R * (0.16 + 0.84 * t);
+      const w = R * 0.26 * Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.14) / 0.9)), 0.65);
+      for (let s = -1; s <= 1; s += 0.10) {
+        const u = cx + Math.cos(a0) * r - Math.sin(a0) * s * w;
+        const v = cy + Math.sin(a0) * r + Math.cos(a0) * s * w;
+        let col = mix(pal.petal, pal.edge, t * 0.9);
+        if (Math.abs(s) > 0.82) col = shade(col, 0.90);
+        put(u, v, shade(col, 0.96 + 0.06 * (1 - t)), z);
+      }
+    }
+  }
+  for (let a = 0; a < Math.PI * 2; a += 0.07)
+    for (let r = 0; r <= R * 0.32; r += 0.010)
+      put(cx + Math.cos(a) * r, cy + Math.sin(a) * r,
+        shade(pal.heart, 0.84 + 0.34 * (1 - r / (R * 0.32))), z + 0.02);
+}
+
+/* ── the bouquet composition ─────────────────────────────────────────────── */
+const LEAVES = [
+  [-0.96, 1.80, -0.62, 0.46, 0.075, 0.30],
+  [0.94, 1.82, 0.62, 0.46, 0.075, 0.30],
+  [-0.68, 1.66, -0.12, 0.34, 0.065, 0.28],
+  [0.66, 1.64, 0.16, 0.34, 0.065, 0.28],
+  [-1.02, 2.26, -1.30, 0.42, 0.065, 0.34],
+  [1.00, 2.22, 1.30, 0.42, 0.065, 0.34],
+  [-0.34, 1.58, -0.30, 0.30, 0.06, 0.26],
+  [0.36, 1.56, 0.34, 0.30, 0.06, 0.26],
+];
+
+const LILY_POSITIONS = [
+  { u: -0.70, v: 1.92, R: 0.34, rot: -0.22, z: 0.42, seed: 91 },
+  { u: 0.72, v: 1.90, R: 0.34, rot: 0.24, z: 0.42, seed: 93 },
+  { u: 0.02, v: 1.94, R: 0.38, rot: 0.35, z: 0.48, seed: 79 },
+  { u: -0.96, v: 2.10, R: 0.31, rot: -0.62, z: 0.46, seed: 95 },
+  { u: 0.98, v: 2.08, R: 0.31, rot: 0.60, z: 0.46, seed: 97 },
+  { u: -0.42, v: 2.16, R: 0.40, rot: -0.40, z: 0.54, seed: 23 },
+  { u: 0.44, v: 2.14, R: 0.40, rot: 0.38, z: 0.54, seed: 37 },
+  { u: 0.00, v: 2.28, R: 0.44, rot: 0.12, z: 0.58, seed: 11 },
+  { u: -0.78, v: 2.42, R: 0.36, rot: -0.72, z: 0.64, seed: 67 },
+  { u: 0.80, v: 2.40, R: 0.36, rot: 0.70, z: 0.64, seed: 53 },
+  { u: -0.30, v: 2.58, R: 0.36, rot: -0.18, z: 0.70, seed: 41 },
+  { u: 0.34, v: 2.56, R: 0.36, rot: 0.20, z: 0.70, seed: 43 },
+  { u: -0.58, v: 2.78, R: 0.30, rot: -0.52, z: 0.76, seed: 101 },
+  { u: 0.60, v: 2.76, R: 0.30, rot: 0.54, z: 0.76, seed: 103 },
+  { u: 0.02, v: 2.84, R: 0.34, rot: 0.06, z: 0.80, seed: 105 },
+];
+
+const WHITE_LILIES = new Set([0, 4, 10, 13]);
+
+const allLilies = (toneFor) => LILY_POSITIONS.map((b, i) => {
+  const tone = toneFor && toneFor(i);
+  return Object.assign({ k: 'lily' }, b, tone ? { tone } : {});
+});
+
+const COMPOSITIONS = {
+  pinkwhite: allLilies((i) => (WHITE_LILIES.has(i) ? 'white' : null)),
+  cream: allLilies(),
+  blush: allLilies(),
+  lily: [
+    { k: 'rose', u: -0.86, v: 2.02, R: 0.28, z: 0.44 },
+    { k: 'rose', u: 0.88, v: 1.98, R: 0.28, z: 0.44 },
+    { k: 'lily', u: 0.00, v: 2.18, R: 0.46, rot: 0.12, z: 0.52, seed: 11 },
+    { k: 'lily', u: -0.52, v: 2.40, R: 0.42, rot: -0.42, z: 0.60, seed: 23 },
+    { k: 'lily', u: 0.54, v: 2.36, R: 0.42, rot: 0.38, z: 0.62, seed: 37 },
+    { k: 'lily', u: -0.86, v: 2.50, R: 0.32, rot: -0.75, z: 0.70, seed: 67 },
+    { k: 'lily', u: 0.88, v: 2.46, R: 0.32, rot: 0.75, z: 0.72, seed: 53 },
+    { k: 'lily', u: -0.22, v: 2.70, R: 0.37, rot: -0.18, z: 0.80, seed: 41 },
+    { k: 'lily', u: 0.30, v: 2.72, R: 0.37, rot: 0.22, z: 0.82, seed: 43 },
+    { k: 'lily', u: 0.02, v: 1.94, R: 0.40, rot: 0.35, z: 0.96, seed: 79 },
+  ],
+};
+
+function buildBouquet(variant) {
+  const key = PALETTES[variant] ? variant : 'lily';
+  PAL = PALETTES[key];
+  const { cells, put } = createPainter();
+
+  paintWrap(put);
+  for (const l of LEAVES) paintLeaf(put, ...l);
+  paintBow(put);
+
+  const blooms = (COMPOSITIONS[key] || COMPOSITIONS.lily).slice().sort((a, b) => a.z - b.z);
+  for (const b of blooms) {
+    if (b.k === 'rose') {
+      paintRose(put, b.u, b.v, b.R, b.z, (PAL.roseTones && PAL.roseTones[b.tone]) || PAL.rose);
+    } else if (b.k === 'daisy') {
+      paintDaisy(put, b.u, b.v, b.R, b.rot || 0, b.z);
+    } else {
+      paintLily(put, b.u, b.v, b.R, b.rot, b.z, b.seed, (PAL.lilyTones && PAL.lilyTones[b.tone]) || PAL.lily);
+    }
+  }
+
+  paintBaby(put, key === 'pinkwhite' ? BABY_SPOTS_FULL : BABY_SPOTS);
+  return cells;
+}
+
+/* ── butterfly sprite (voxel) ────────────────────────────────────────────── */
+const BF_ROWS = [
+  '....ww.....ww....',
+  '...wWW.....WWw...',
+  '..wWWWo...oWWWw..',
+  '..wWWWW...WWWWw..',
+  '...wWWW...WWWw...',
+  '....wWW...WWw....',
+  '.......bbb.......',
+  '.....wWW.WWw.....',
+  '....wWWW.WWWw....',
+  '....wWW...WWw....',
+  '.....ww...ww.....',
+];
+const BF_COLORS = {
+  w: [168, 226, 255],
+  W: [88, 190, 240],
+  o: [214, 246, 255],
+  b: [26, 42, 66],
+};
+
+
+/* ── realistic settled render ────────────────────────────────────────────── */
+function paintReal(g, W, H, dpr, pal) {
+  const U0 = -1.36, U1 = 1.36, V0 = 0, V1 = 3.10;
+  const s = Math.min(W * 0.86 / (U1 - U0), H * 0.86 / (V1 - V0));
+  const bw = (U1 - U0) * s, bh = (V1 - V0) * s;
+  const ox = (W - bw) / 2, oy = (H - bh) / 2;
+  const X = (u) => ox + (u - U0) / (U1 - U0) * bw;
+  const Y = (v) => oy + (V1 - v) / (V1 - V0) * bh;
+  const S = (d) => d * s;
+  const C = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a === undefined ? 1 : a})`;
+
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  /* soft glow behind the bunch: an ellipse whose radii stop short of the
+     canvas edges, so the light fades to nothing and never shows an edge */
+  const gx0 = X(0), gy0 = Y(2.02);
+  const grx = Math.max(1, Math.min(gx0, W - gx0) * 0.97);
+  const gry = Math.max(1, Math.min(gy0, H - gy0) * 0.97);
+  g.save();
+  g.translate(gx0, gy0);
+  g.scale(1, gry / grx);
+  const glow = g.createRadialGradient(0, 0, grx * 0.05, 0, 0, grx);
+  glow.addColorStop(0, C(pal.glow, 0.40));
+  glow.addColorStop(0.45, C(pal.glow2, 0.20));
+  glow.addColorStop(0.78, C(pal.glow2, 0.06));
+  glow.addColorStop(1, C(pal.glow2, 0));
+  g.fillStyle = glow;
+  g.beginPath();
+  g.arc(0, 0, grx, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  /* ── ground shadow: the bunch sits in space instead of floating ── */
+  g.save();
+  g.filter = 'blur(' + Math.max(2, S(0.055)).toFixed(2) + 'px)';
+  const gsh = g.createRadialGradient(X(0), Y(0.10), S(0.02), X(0), Y(0.10), S(0.52));
+  gsh.addColorStop(0, 'rgba(4,2,6,0.62)');
+  gsh.addColorStop(0.55, 'rgba(4,2,6,0.30)');
+  gsh.addColorStop(1, 'rgba(4,2,6,0)');
+  g.fillStyle = gsh;
+  g.beginPath();
+  g.ellipse(X(0), Y(0.10), S(0.52), S(0.115), 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  /* ── paper cone ── */
+  const knotV = 0.50, topV = 1.86, halfKnot = 0.05, halfTop = 0.78;
+  const kx = X(0), ky = Y(knotV), ty = Y(topV);
+  const kl = X(-halfKnot), kr = X(halfKnot), tl = X(-halfTop), tr = X(halfTop);
+  g.beginPath();
+  g.moveTo(kl, ky);
+  g.quadraticCurveTo(X(-halfTop * 0.55), Y(1.15), tl, ty);
+  g.lineTo(tr, ty);
+  g.quadraticCurveTo(X(halfTop * 0.55), Y(1.15), kr, ky);
+  g.closePath();
+  const pg = g.createLinearGradient(kx, ky, kx, ty);
+  pg.addColorStop(0, C(shade(pal.paper, 0.62)));
+  pg.addColorStop(0.35, C(shade(pal.paper, 0.86)));
+  pg.addColorStop(0.75, C(pal.paper));
+  pg.addColorStop(1, C(shade(pal.paper, 1.12)));
+  g.fillStyle = pg;
+  g.fill();
+
+  /* folds */
+  g.save();
+  g.clip();
+  for (const f of [-0.62, -0.30, 0.04, 0.36, 0.66]) {
+    g.beginPath();
+    g.moveTo(X(f * halfKnot), ky);
+    g.quadraticCurveTo(X(f * halfTop * 0.5), Y(1.2), X(f * halfTop), ty);
+    g.strokeStyle = f < 0 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.14)';
+    g.lineWidth = Math.max(1, S(0.012));
+    g.stroke();
+  }
+  /* side shading and a centre highlight so the wrap reads round, not flat */
+  const sideL = g.createLinearGradient(tl, 0, kx, 0);
+  sideL.addColorStop(0, 'rgba(0,0,0,0.38)');
+  sideL.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sideL;
+  g.fillRect(tl, ky, kx - tl, ty - ky);
+  const sideR = g.createLinearGradient(tr, 0, kx, 0);
+  sideR.addColorStop(0, 'rgba(0,0,0,0.38)');
+  sideR.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sideR;
+  g.fillRect(kx, ky, tr - kx, ty - ky);
+  const hiW = X(-0.16), hiE = X(0.16);
+  const hiG = g.createLinearGradient(hiW, 0, hiE, 0);
+  hiG.addColorStop(0, 'rgba(255,255,255,0)');
+  hiG.addColorStop(0.5, 'rgba(255,255,255,0.12)');
+  hiG.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hiG;
+  g.fillRect(hiW, ky, hiE - hiW, ty - ky);
+
+  /* top edge shadow where the flowers sit */
+  const tg = g.createLinearGradient(0, ty, 0, ty + S(0.28));
+  tg.addColorStop(0, 'rgba(0,0,0,0.38)');
+  tg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = tg;
+  g.fillRect(tl, ty, tr - tl, S(0.3));
+  g.restore();
+
+  /* the opening of the cone, seen from slightly above */
+  const rimCx = X(0), rimCy = ty, rimRx = (tr - tl) / 2, rimRy = S(0.135);
+  const inner = g.createLinearGradient(0, rimCy - rimRy, 0, rimCy + rimRy * 1.5);
+  inner.addColorStop(0, 'rgba(30,14,24,0.92)');
+  inner.addColorStop(0.55, 'rgba(52,26,40,0.80)');
+  inner.addColorStop(1, 'rgba(96,54,74,0.30)');
+  g.beginPath();
+  g.ellipse(rimCx, rimCy, rimRx, rimRy, 0, 0, Math.PI * 2);
+  g.fillStyle = inner;
+  g.fill();
+  /* lit front lip of the rim */
+  g.beginPath();
+  g.ellipse(rimCx, rimCy + rimRy * 0.18, rimRx * 0.99, rimRy * 0.92, 0, 0.15 * Math.PI, 0.85 * Math.PI);
+  g.strokeStyle = 'rgba(255,238,246,0.28)';
+  g.lineWidth = Math.max(1, S(0.016));
+  g.stroke();
+  /* inner shadow cast by the flowers onto the paper */
+  g.save();
+  g.beginPath();
+  g.ellipse(rimCx, rimCy + rimRy * 0.35, rimRx * 0.94, rimRy * 1.1, 0, 0, Math.PI);
+  g.clip();
+  const inSh = g.createLinearGradient(0, rimCy - rimRy, 0, rimCy + rimRy * 1.6);
+  inSh.addColorStop(0, 'rgba(0,0,0,0.55)');
+  inSh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = inSh;
+  g.fillRect(rimCx - rimRx, rimCy - rimRy, rimRx * 2, rimRy * 3);
+  g.restore();
+
+  /* ribbon cast shadow on the paper */
+  g.save();
+  g.filter = 'blur(' + Math.max(1.5, S(0.03)).toFixed(2) + 'px)';
+  g.fillStyle = 'rgba(0,0,0,0.42)';
+  g.beginPath();
+  g.ellipse(X(0), Y(0.47), S(0.26), S(0.075), 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+
+  /* ── ribbon ── */
+  const rib = (c1, c2) => {
+    const lg = g.createLinearGradient(0, Y(0.78), 0, Y(0.30));
+    lg.addColorStop(0, C(c1));
+    lg.addColorStop(1, C(c2));
+    return lg;
+  };
+  for (const sign of [-1, 1]) {
+    g.save();
+    g.translate(X(sign * 0.17), Y(0.56));
+    g.rotate(sign * -0.32);
+    g.beginPath();
+    g.ellipse(0, 0, S(0.20), S(0.115), 0, 0, Math.PI * 2);
+    g.fillStyle = rib(shade(pal.ribbon, 0.82), shade(pal.ribbon, 1.06));
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.18)';
+    g.lineWidth = Math.max(0.8, S(0.01));
+    g.stroke();
+    g.restore();
+  }
+  /* tails */
+  for (const sign of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(X(sign * 0.03), Y(0.50));
+    g.quadraticCurveTo(X(sign * 0.12), Y(0.34), X(sign * 0.20), Y(0.06));
+    g.lineTo(X(sign * 0.10), Y(0.08));
+    g.quadraticCurveTo(X(sign * 0.07), Y(0.34), X(sign * 0.01), Y(0.50));
+    g.closePath();
+    g.fillStyle = rib(shade(pal.ribbon, 0.78), shade(pal.ribbon, 1.0));
+    g.fill();
+  }
+  /* knot */
+  g.beginPath();
+  g.ellipse(X(0), Y(0.53), S(0.055), S(0.048), 0, 0, Math.PI * 2);
+  g.fillStyle = C(shade(pal.ribbon, 0.94));
+  g.fill();
+
+  /* ── leaves ── */
+  const leaf = (u, v, ang, len, wid, dark) => {
+    const cx = X(u), cy = Y(v), L = S(len), Wd = S(wid);
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-ang);
+    /* soft shadow under the leaf so the bunch gains depth */
+    g.save();
+    g.translate(L * 0.04, S(0.035));
+    g.fillStyle = 'rgba(5,2,8,0.38)';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(L * 0.25, -Wd, L * 0.75, -Wd * 0.8, L, 0);
+    g.bezierCurveTo(L * 0.75, Wd * 0.8, L * 0.25, Wd, 0, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(L * 0.25, -Wd, L * 0.75, -Wd * 0.8, L, 0);
+    g.bezierCurveTo(L * 0.75, Wd * 0.8, L * 0.25, Wd, 0, 0);
+    g.closePath();
+    const lg = g.createLinearGradient(0, 0, L, 0);
+    lg.addColorStop(0, C(shade(pal.leafA, dark ? 0.75 : 0.95)));
+    lg.addColorStop(0.55, C(pal.leafA));
+    lg.addColorStop(1, C(pal.leafB));
+    g.fillStyle = lg;
+    g.fill();
+    /* curl: one side catches the light, the other turns away */
+    const curl = g.createLinearGradient(0, -Wd, 0, Wd);
+    curl.addColorStop(0, 'rgba(255,255,255,0.18)');
+    curl.addColorStop(0.42, 'rgba(255,255,255,0)');
+    curl.addColorStop(1, 'rgba(0,0,0,0.40)');
+    g.fillStyle = curl;
+    g.fill();
+    g.strokeStyle = C(shade(pal.leafB, 1.15), 0.5);
+    g.lineWidth = Math.max(0.6, S(0.006));
+    g.beginPath();
+    g.moveTo(L * 0.05, 0);
+    g.lineTo(L * 0.92, 0);
+    g.stroke();
+    g.restore();
+  };
+  leaf(-0.95, 1.86, 2.65, 0.52, 0.10, true);
+  leaf(0.95, 1.88, -2.65, 0.52, 0.10, true);
+  leaf(-1.02, 2.20, 2.05, 0.44, 0.085, false);
+  leaf(1.02, 2.18, -2.05, 0.44, 0.085, false);
+  leaf(-0.62, 1.80, 2.9, 0.40, 0.075, false);
+  leaf(0.64, 1.78, -2.9, 0.40, 0.075, false);
+  leaf(-0.30, 3.02, 1.9, 0.30, 0.06, false);
+  leaf(0.34, 3.00, -1.9, 0.30, 0.06, false);
+  leaf(-1.02, 2.52, 2.30, 0.42, 0.078, true);
+  leaf(1.04, 2.50, -2.30, 0.42, 0.078, true);
+  leaf(-0.78, 2.72, 2.80, 0.34, 0.062, false);
+  leaf(0.80, 2.70, -2.80, 0.34, 0.062, false);
+  leaf(-0.50, 2.30, 2.55, 0.30, 0.055, false);
+  leaf(0.52, 2.28, -2.55, 0.30, 0.055, false);
+
+  /* ── lily bloom: modelled with volume ── */
+  const LIGHT = -2.30;                     /* light from the upper left */
+
+  const lily = (u, v, R, rot, tone, depth) => {
+    const d = depth === undefined ? 1 : depth;   /* 0 = furthest back, 1 = front */
+    const cx = X(u), cy = Y(v);
+    const r = S(R) * (0.84 + 0.22 * d);
+    const dim = 0.78 + 0.24 * d;
+    const blur = (1 - d) * Math.max(0.5, S(0.016));
+
+    g.save();
+    if (blur > 0.35) g.filter = 'blur(' + blur.toFixed(2) + 'px)';
+
+    /* core shadow: the bloom is a solid thing, lit from one side */
+    const shx = cx - Math.cos(LIGHT) * r * 0.22, shy = cy - Math.sin(LIGHT) * r * 0.22;
+    const sh = g.createRadialGradient(shx, shy, r * 0.15, cx, cy, r * 1.30);
+    sh.addColorStop(0, 'rgba(8,4,10,0.50)');
+    sh.addColorStop(0.55, 'rgba(8,4,10,0.24)');
+    sh.addColorStop(1, 'rgba(8,4,10,0)');
+    g.fillStyle = sh;
+    g.beginPath();
+    g.arc(cx, cy, r * 1.30, 0, Math.PI * 2);
+    g.fill();
+
+    const petal = (a, len, wid, curl) => {
+      g.save();
+      g.translate(cx, cy);
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(r * 0.09, 0);
+      g.bezierCurveTo(len * 0.24, -wid * (1 + curl * 0.55), len * 0.70, -wid * (0.66 - curl * 0.16), len, -wid * 0.16 * curl);
+      g.bezierCurveTo(len * 0.72, wid * (0.60 + curl * 0.18), len * 0.24, wid * (1 - curl * 0.30), r * 0.09, 0);
+      g.closePath();
+      const pg = g.createLinearGradient(0, 0, len, 0);
+      pg.addColorStop(0, C(shade(tone.deep, dim * 0.88)));
+      pg.addColorStop(0.30, C(shade(tone.mid, dim)));
+      pg.addColorStop(0.72, C(shade(tone.light, dim * 1.02)));
+      pg.addColorStop(1, C(shade(tone.edge, dim * 1.05)));
+      g.fillStyle = pg;
+      g.fill();
+      /* cross-petal shading: one edge lit, the other turning away */
+      const facing = Math.cos(a + Math.PI / 2 - LIGHT);
+      const mag = Math.min(1, Math.abs(facing));
+      const cg = g.createLinearGradient(0, -wid, 0, wid);
+      const darkC = 'rgba(46,8,26,' + (0.30 * mag).toFixed(3) + ')';
+      const litC = 'rgba(255,246,251,' + (0.20 * mag * dim).toFixed(3) + ')';
+      cg.addColorStop(0, facing > 0 ? darkC : litC);
+      cg.addColorStop(0.42, 'rgba(255,255,255,0.03)');
+      cg.addColorStop(1, facing > 0 ? litC : darkC);
+      g.fillStyle = cg;
+      g.fill();
+      /* vein and a specular streak along the lit edge */
+      g.strokeStyle = C(tone.throat, 0.26);
+      g.lineWidth = Math.max(0.6, r * 0.018);
+      g.beginPath();
+      g.moveTo(r * 0.12, 0);
+      g.lineTo(len * 0.86, 0);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,' + (0.30 * dim).toFixed(2) + ')';
+      g.lineWidth = Math.max(0.5, r * 0.014);
+      g.beginPath();
+      g.moveTo(len * 0.22, -wid * 0.42);
+      g.quadraticCurveTo(len * 0.55, -wid * 0.34, len * 0.82, -wid * 0.10);
+      g.stroke();
+      g.restore();
+    };
+
+    const ring = (list, back) => {
+      for (const k of list) {
+        const a = rot + k * Math.PI / 3 + (k % 2 ? 0.09 : -0.06);
+        const len = r * (back ? 0.88 : 0.97) * (0.98 + 0.05 * Math.sin(k * 2.3 + u));
+        const wid = r * (k % 2 ? 0.35 : 0.32) * (back ? 0.94 : 1.04);
+        petal(a, len, wid, k % 2 ? 0.55 : 0.30);
+      }
+    };
+    ring([1, 3, 5], true);    /* the three that fall behind */
+    ring([0, 2, 4], false);   /* the three that stand in front */
+
+    /* throat, sunk into the middle */
+    const tx = cx - Math.cos(LIGHT) * r * 0.05, ty2 = cy - Math.sin(LIGHT) * r * 0.05;
+    const tg = g.createRadialGradient(tx, ty2, 0, cx, cy, r * 0.34);
+    tg.addColorStop(0, C(shade(tone.throat, dim * 0.80)));
+    tg.addColorStop(0.45, C(shade(tone.stamen, dim * 0.95)));
+    tg.addColorStop(0.80, C(tone.light, 0.55));
+    tg.addColorStop(1, C(tone.light, 0));
+    g.fillStyle = tg;
+    g.beginPath();
+    g.arc(cx, cy, r * 0.34, 0, Math.PI * 2);
+    g.fill();
+    /* rim light on the near side of the throat */
+    g.beginPath();
+    g.arc(cx, cy, r * 0.26, 0.1 * Math.PI, 0.9 * Math.PI);
+    g.strokeStyle = 'rgba(255,255,255,' + (0.22 * dim).toFixed(2) + ')';
+    g.lineWidth = Math.max(0.6, r * 0.022);
+    g.stroke();
+
+    /* stamens in front of the throat */
+    for (let k = 0; k < 6; k++) {
+      const a = rot + k * Math.PI / 3 + 0.5;
+      const bx = cx + Math.cos(a) * r * 0.10, by = cy + Math.sin(a) * r * 0.10;
+      const mx = cx + Math.cos(a - 0.22) * r * 0.30, my = cy + Math.sin(a - 0.22) * r * 0.30;
+      const ex = cx + Math.cos(a) * r * 0.46, ey = cy + Math.sin(a) * r * 0.46;
+      g.strokeStyle = C(shade(tone.stamen, dim), 0.95);
+      g.lineWidth = Math.max(0.8, r * 0.028);
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.quadraticCurveTo(mx, my, ex, ey);
+      g.stroke();
+      const ag = g.createRadialGradient(ex - r * 0.02, ey - r * 0.02, 0, ex, ey, Math.max(1.4, r * 0.075));
+      ag.addColorStop(0, C(shade(tone.anther, 1.18)));
+      ag.addColorStop(1, C(shade(tone.anther, 0.82)));
+      g.fillStyle = ag;
+      g.beginPath();
+      g.arc(ex, ey, Math.max(1.3, r * 0.062), 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  };
+
+  /* blooms, back to front, each at its own depth */
+  const blooms = (COMPOSITIONS[pal._key] || COMPOSITIONS.pinkwhite).slice().sort((a, b) => a.z - b.z);
+  const zMin = Math.min(...blooms.map((b) => b.z));
+  const zMax = Math.max(...blooms.map((b) => b.z));
+  for (const b of blooms) {
+    const tone = (pal.lilyTones && pal.lilyTones[b.tone]) || pal.lily;
+    const depth = zMax > zMin ? (b.z - zMin) / (zMax - zMin) : 1;
+    lily(b.u, b.v, b.R, b.rot || 0, tone, depth);
+  }
+
+  /* baby's breath */
+  const spots = (pal._key === 'pinkwhite') ? BABY_SPOTS_FULL : BABY_SPOTS;
+  for (const [u, v] of spots) {
+    const cx = X(u), cy = Y(v), rr = S(0.032);
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.2566 + u;
+      const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+      const bg = g.createRadialGradient(px, py, 0, px, py, rr * 0.85);
+      bg.addColorStop(0, 'rgba(255,255,255,0.98)');
+      bg.addColorStop(1, C(pal.baby, 0.85));
+      g.fillStyle = bg;
+      g.beginPath();
+      g.arc(px, py, rr * 0.8, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(246,206,150,0.9)';
+    g.beginPath();
+    g.arc(cx, cy, rr * 0.42, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+/* ── mount ───────────────────────────────────────────────────────────────── */
+function mountBouquet(root, cfg) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const theme = cfg.variant || 'lily';
+  const timers = [];
+  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+  let raf = 0, dead = false, started = false, finaleStarted = false, t0 = 0;
+
+  root.innerHTML = '';
+  const style = document.createElement('style');
+  style.textContent = CSS;
+  root.appendChild(style);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'bq-root';
+  wrap.setAttribute('dir', 'rtl');
+  wrap.setAttribute('lang', 'ar');
+
+  const stage = document.createElement('div');
+  stage.className = 'bq-stage';
+  const canvas = document.createElement('canvas');
+  stage.appendChild(canvas);
+  const vignette = document.createElement('div');
+  vignette.className = 'bq-vignette';
+  stage.appendChild(vignette);
+
+  /* head: the words come first */
+  const head = document.createElement('div');
+  head.className = 'bq-body bq-head';
+  const introEl = document.createElement('p');
+  introEl.className = 'bq-intro';
+  introEl.textContent = cfg.intro || '';
+  head.appendChild(introEl);
+  const linesEl = document.createElement('div');
+  linesEl.className = 'bq-lines';
+  linesEl.setAttribute('aria-live', 'polite');
+  head.appendChild(linesEl);
+  const questionsEl = document.createElement('div');
+  questionsEl.className = 'bq-questions';
+  head.appendChild(questionsEl);
+  const ctaEl = document.createElement('button');
+  ctaEl.type = 'button';
+  ctaEl.className = 'bq-cta';
+  ctaEl.textContent = cfg.finaleLabel || 'شوفي الباقة';
+  head.appendChild(ctaEl);
+
+  /* tail: closing line after the bouquet */
+  const tail = document.createElement('div');
+  tail.className = 'bq-body bq-tail';
+  const closingEl = document.createElement('p');
+  closingEl.className = 'bq-closing';
+  closingEl.textContent = cfg.closing || '';
+  tail.appendChild(closingEl);
+  const replayEl = document.createElement('button');
+  replayEl.type = 'button';
+  replayEl.className = 'bq-replay';
+  replayEl.textContent = cfg.replayLabel || 'شوفها تاني';
+  tail.appendChild(replayEl);
+
+  stage.style.display = 'none';
+  tail.style.display = 'none';
+  wrap.appendChild(head);
+  wrap.appendChild(stage);
+  wrap.appendChild(tail);
+  root.appendChild(wrap);
+
+  /* text blocks ---------------------------------------------------------- */
+  const lineEls = (cfg.lines || []).map((text) => {
+    const p = document.createElement('p');
+    p.className = 'bq-line';
+    p.style.margin = '0';
+    p.textContent = text;
+    linesEl.appendChild(p);
+    return p;
+  });
+
+  const qBlocks = (cfg.questions || []).map((q, qi) => {
+    const box = document.createElement('div');
+    box.className = 'bq-q';
+    const qt = document.createElement('p');
+    qt.className = 'bq-qtext';
+    qt.textContent = q.q;
+    box.appendChild(qt);
+    const answers = document.createElement('div');
+    answers.className = 'bq-answers';
+    const reply = document.createElement('p');
+    reply.className = 'bq-reply';
+    reply.setAttribute('aria-live', 'polite');
+    const buttons = q.answers.map((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bq-ans';
+      b.textContent = a.label;
+      b.addEventListener('click', () => {
+        if (b.disabled) return;
+        buttons.forEach((x) => { x.disabled = true; if (x !== b) x.classList.add('is-faded'); });
+        b.classList.add('is-chosen');
+        reply.textContent = a.reply;
+        requestAnimationFrame(() => reply.classList.add('is-on'));
+        const next = qBlocks[qi + 1];
+        if (next) {
+          at(reduced ? 500 : 1100, () => { next.classList.add('is-on'); armCta(); });
+          /* the answered question folds away so the page never grows past the screen */
+          at(reduced ? 1100 : 2600, () => foldAway(box));
+        } else {
+          at(reduced ? 500 : 1200, showCta);
+        }
+      });
+      answers.appendChild(b);
+      return b;
+    });
+    box.appendChild(answers);
+    box.appendChild(reply);
+    questionsEl.appendChild(box);
+    return box;
+  });
+
+  let ctaTimer = 0;
+
+  /* collapse an answered question block to nothing, smoothly */
+  function foldAway(el) {
+    if (finaleStarted || dead) return;
+    el.style.maxHeight = el.scrollHeight + 'px';
+    el.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+      el.style.transition = 'max-height .7s ease, opacity .6s ease, margin-top .7s ease';
+      el.style.maxHeight = '0px';
+      el.style.marginTop = '0px';
+      el.style.opacity = '0';
+    });
+  }
+
+  /* the button must be fully on screen the moment it appears */
+  function bringCtaIntoView() {
+    try { ctaEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
+  }
+
+  function showCta() {
+    clearTimeout(ctaTimer);
+    if (finaleStarted) return;
+    ctaEl.classList.add('is-on');
+    /* keep the button fully on screen: once as it appears, again after the
+       fold-away animation has shortened the page under it */
+    at(reduced ? 80 : 160, bringCtaIntoView);
+    at(reduced ? 600 : 700, bringCtaIntoView);
+    at(reduced ? 1200 : 1400, bringCtaIntoView);
+  }
+
+  /* if she stalls, the offer to open the gift still arrives */
+  function armCta() {
+    clearTimeout(ctaTimer);
+    ctaTimer = setTimeout(showCta, reduced ? 5000 : 14000);
+  }
+
+  /* canvas --------------------------------------------------------------- */
+  const ctx = canvas.getContext('2d');
+  let dpr = 1, W = 0, H = 0, s = 0, cellPx = 0, ox = 0, oy = 0;
+  let cells = null, particles = [], buckets = [], baked = null, bakedCtx = null, real = null, realCtx = null;
+  let cx = 0, cy = 0, bw = 0, bh = 0;
+
+  const cellX = (i) => ox + (i + 0.5) * cellPx;
+  const cellY = (row) => oy + (row + 0.5) * cellPx;
+
+  function layout() {
+    const rect = stage.getBoundingClientRect();
+    W = Math.max(240, Math.round(rect.width));
+    H = Math.max(240, Math.round(rect.height));
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    s = Math.min(W * 0.86 / (U1 - U0), H * 0.86 / (V1 - V0));
+    bw = (U1 - U0) * s;
+    bh = (V1 - V0) * s;
+    ox = (W - bw) / 2;
+    oy = (H - bh) / 2;
+    cellPx = bw / NX;
+    cx = W / 2;
+    cy = H / 2;
+
+    if (!real) { real = document.createElement('canvas'); realCtx = real.getContext('2d', { willReadFrequently: true }); }
+    real.width = Math.round(W * dpr);
+    real.height = Math.round(H * dpr);
+    const rp = PALETTES[theme] || PALETTES.lily;
+    rp._key = PALETTES[theme] ? theme : 'lily';
+    PAL = rp;
+    paintReal(realCtx, W, H, dpr, rp);
+    buildParticles();
+    bake();
+  }
+
+  function buildParticles() {
+    particles = [];
+    const step = Math.max(2, Math.round(3 * dpr));
+    const img = realCtx.getImageData(0, 0, real.width, real.height);
+    const px = img.data;
+    for (let y = 0; y < real.height; y += step) {
+      for (let x = 0; x < real.width; x += step) {
+        const i = (y * real.width + x) * 4;
+        const a = px[i + 3];
+        if (a < 40) continue;
+        const tx = x / dpr, ty = y / dpr;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = rnd(0.35, 1.15);
+        const vFromBottom = 1 - (ty - oy) / Math.max(1, bh);
+        particles.push({
+          tx, ty,
+          sx: cx + Math.cos(ang) * rad * bw * 0.85,
+          sy: cy + Math.sin(ang) * rad * bh * 0.75,
+          r: px[i], g: px[i + 1], b: px[i + 2],
+          delay: reduced ? 0 : 60 + clamp(vFromBottom, 0, 1) * 1150 + Math.random() * 300,
+          dur: reduced ? 1 : rnd(620, 900),
+          swirl: (Math.random() - 0.5) * 1.1,
+          x: tx, y: ty,
+        });
+      }
+    }
+    // colour buckets so the flight phase draws in a handful of fills
+    const map = new Map();
+    for (const p of particles) {
+      const key = ((p.r >> 4) << 8) | ((p.g >> 4) << 4) | (p.b >> 4);
+      let b = map.get(key);
+      if (!b) {
+        b = { css: `rgb(${Math.round(p.r)},${Math.round(p.g)},${Math.round(p.b)})`, items: [] };
+        map.set(key, b);
+      }
+      b.items.push(p);
+    }
+    buckets = [...map.values()];
+  }
+
+  function bake() {
+    if (!baked) {
+      baked = document.createElement('canvas');
+      bakedCtx = baked.getContext('2d');
+    }
+    baked.width = real.width;
+    baked.height = real.height;
+    bakedCtx.setTransform(1, 0, 0, 1, 0, 0);
+    bakedCtx.clearRect(0, 0, baked.width, baked.height);
+    bakedCtx.drawImage(real, 0, 0);
+  }
+
+  /* motes ---------------------------------------------------------------- */
+  const rand = seeded(5);
+  const motes = Array.from({ length: 26 }, () => ({
+    x: rand(), y: rand(), r: 0.8 + rand() * 1.5, sp: 0.006 + rand() * 0.012,
+    ph: rand() * 6.28, hue: rand(),
+  }));
+
+  /* butterfly ------------------------------------------------------------ */
+  const bfCells = [];
+  BF_ROWS.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === '.') continue;
+      bfCells.push({ x: x - 7.5, y: y - 5, c: BF_COLORS[ch] });
+    }
+  });
+
+  /* drawing -------------------------------------------------------------- */
+  function drawBackdrop(t) {
+    /* the halo has to die out inside the canvas, or its edges read as a panel */
+    const bx = cx, by = oy + bh * 0.45;
+    const rx = Math.max(1, Math.min(bx, W - bx) * 0.98);
+    const ry = Math.max(1, Math.min(by, H - by) * 0.98);
+    const a = clamp(t / 1200, 0, 1) * 0.5 + 0.06 * Math.sin(t * 0.0009);
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.02, 0, 0, rx);
+    g.addColorStop(0, `rgba(150,60,110,${0.30 * a + 0.05})`);
+    g.addColorStop(0.45, `rgba(80,30,70,${0.14 * a})`);
+    g.addColorStop(0.78, `rgba(60,24,56,${0.05 * a})`);
+    g.addColorStop(1, 'rgba(8,6,12,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFlight(t) {
+    const size = Math.max(1.4, cellPx * 1.06);
+    for (const b of buckets) {
+      let open = false;
+      for (const p of b.items) {
+        const el = t - p.delay;
+        if (el <= 0) continue;
+        const pr = el / p.dur;
+        if (pr >= 1) { p.x = p.tx; p.y = p.ty; p.on = true; }
+        else {
+          const e = 1 - Math.pow(1 - pr, 3);
+          const dx = p.sx - p.tx, dy = p.sy - p.ty;
+          const ang = (1 - e) * p.swirl;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const rx = dx * ca - dy * sa, ry = dx * sa + dy * ca;
+          const k = 1 - e;
+          p.x = p.tx + rx * k;
+          p.y = p.ty + ry * k;
+        }
+        if (!open) { ctx.beginPath(); ctx.fillStyle = b.css; open = true; }
+        ctx.rect(p.x - size / 2, p.y - size / 2, size, size);
+      }
+      if (open) ctx.fill();
+    }
+  }
+
+  function drawSettled(t) {
+    const k = 1 + 0.004 * Math.sin(t * 0.0009);
+    const fade = clamp((t - (T_BAKE - 420)) / 420, 0, 1);
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.translate(cx, cy);
+    ctx.scale(k, k);
+    ctx.translate(-cx, -cy);
+    ctx.drawImage(baked, 0, 0, W, H);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMotes(t) {
+    for (const m of motes) {
+      const y = ((m.y - t * 0.000006 * (0.4 + m.sp * 40)) % 1 + 1) % 1;
+      const x = m.x + 0.012 * Math.sin(t * 0.0007 + m.ph);
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.0011 + m.ph));
+      ctx.fillStyle = `rgba(255,${200 + m.hue * 40},225,${0.16 * tw})`;
+      ctx.fillRect(ox + x * bw, oy + y * bh, m.r, m.r);
+    }
+  }
+
+  function drawButterfly(t) {
+    const inT = clamp((t - 1100) / 1400, 0, 1);
+    const ease = 1 - Math.pow(1 - inT, 3);
+    const orbit = t * 0.00055;
+    const px = cx + Math.sin(orbit) * bw * 0.34 + (1 - ease) * W * 0.5;
+    const py = oy + bh * 0.11 + Math.cos(orbit * 1.4) * bh * 0.05 - (1 - ease) * bh * 0.25;
+    const flap = 0.34 + 0.66 * Math.abs(Math.sin(t * 0.0085));
+    const SZ = clamp(Math.min(W, H) / 380, 0.72, 1.5) * 9.2 * (0.95 + 0.05 * Math.sin(t * 0.001));
+
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(Math.sin(orbit * 1.1) * 0.13);
+
+    /* soft blue halo, fading to nothing well inside its own bounds */
+    const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, SZ * 1.75);
+    halo.addColorStop(0, 'rgba(130,205,255,.26)');
+    halo.addColorStop(0.5, 'rgba(90,165,250,.10)');
+    halo.addColorStop(1, 'rgba(80,150,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, SZ * 1.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    const wing = (sx, upper) => {
+      ctx.save();
+      ctx.scale(sx * (0.30 + 0.70 * flap), 1);
+      const wg = ctx.createLinearGradient(0, -SZ * 0.2, SZ * 1.2, SZ * 0.8);
+      wg.addColorStop(0, '#a8ecff');
+      wg.addColorStop(0.30, '#5cc0f6');
+      wg.addColorStop(0.66, '#2f74d6');
+      wg.addColorStop(1, '#1a3d86');
+      ctx.beginPath();
+      if (upper) {
+        ctx.moveTo(SZ * 0.05, SZ * 0.06);
+        ctx.bezierCurveTo(SZ * 0.26, -SZ * 0.92, SZ * 1.10, -SZ * 1.16, SZ * 1.30, -SZ * 0.50);
+        ctx.bezierCurveTo(SZ * 1.42, -SZ * 0.04, SZ * 0.90, SZ * 0.16, SZ * 0.05, SZ * 0.14);
+      } else {
+        ctx.moveTo(SZ * 0.05, SZ * 0.12);
+        ctx.bezierCurveTo(SZ * 0.52, SZ * 0.18, SZ * 0.98, SZ * 0.50, SZ * 0.90, SZ * 0.84);
+        ctx.bezierCurveTo(SZ * 0.82, SZ * 1.10, SZ * 0.32, SZ * 0.84, SZ * 0.06, SZ * 0.32);
+      }
+      ctx.closePath();
+      ctx.fillStyle = wg;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16,38,82,.55)';
+      ctx.lineWidth = Math.max(0.4, SZ * 0.028);
+      ctx.stroke();
+      /* pale markings */
+      ctx.fillStyle = 'rgba(240,253,255,.70)';
+      ctx.beginPath();
+      ctx.ellipse(SZ * (upper ? 0.82 : 0.58), SZ * (upper ? -0.60 : 0.58), SZ * 0.12, SZ * 0.09,
+        upper ? -0.5 : 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(226,248,255,.34)';
+      ctx.beginPath();
+      ctx.ellipse(SZ * (upper ? 0.52 : 0.42), SZ * (upper ? -0.28 : 0.44), SZ * 0.07, SZ * 0.05,
+        upper ? -0.4 : 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    wing(1, true); wing(-1, true); wing(1, false); wing(-1, false);
+
+    /* body */
+    const bg = ctx.createLinearGradient(0, -SZ * 0.45, 0, SZ * 0.7);
+    bg.addColorStop(0, '#333a58');
+    bg.addColorStop(1, '#0c0f1c');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.ellipse(0, SZ * 0.14, SZ * 0.095, SZ * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, -SZ * 0.42, SZ * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+
+    /* antennae */
+    ctx.strokeStyle = 'rgba(206,234,255,.72)';
+    ctx.lineWidth = Math.max(0.35, SZ * 0.02);
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * SZ * 0.03, -SZ * 0.48);
+      ctx.quadraticCurveTo(sx * SZ * 0.30, -SZ * 0.80, sx * SZ * 0.48, -SZ * 0.94);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(206,234,255,.85)';
+      ctx.beginPath();
+      ctx.arc(sx * SZ * 0.48, -SZ * 0.94, SZ * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  const T_BAKE = 2350, T_BUTTER = 900;
+
+  function frame(now) {
+    if (dead) return;
+    if (!t0) t0 = now;
+    const t = reduced ? T_BAKE : now - t0;
+    ctx.clearRect(0, 0, W, H);
+    drawBackdrop(t);
+    if (t < T_BAKE) drawFlight(t);
+    else drawSettled(t);
+    drawMotes(t);
+    if (t > T_BUTTER) drawButterfly(t);
+    raf = requestAnimationFrame(frame);
+  }
+
+  /* sequence: words -> questions -> bouquet finale -> closing ------------- */
+  let typeTimer = 0, typing = null;
+
+  /* typewriter: 25-40ms a character, each line short enough to stay quick */
+  function typeInto(el, text, done) {
+    clearTimeout(typeTimer);
+    el.textContent = '';
+    el.classList.add('is-on');
+    if (reduced || !text) {
+      el.textContent = text;
+      typing = null;
+      done();
+      return;
+    }
+    el.classList.add('is-typing');
+    const speed = Math.max(25, Math.min(36, Math.round(1700 / Math.max(1, text.length))));
+    let i = 0, finished = false;
+    const end = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(typeTimer);
+      el.textContent = text;
+      el.classList.remove('is-typing');
+      typing = null;
+      done();
+    };
+    typing = { finishNow: end };
+    const step = () => {
+      if (dead || finished) return;
+      i++;
+      el.textContent = text.slice(0, i);
+      if (i >= text.length) end();
+      else typeTimer = setTimeout(step, speed);
+    };
+    typeTimer = setTimeout(step, speed);
+  }
+
+  function afterWords() {
+    const delay = reduced ? 300 : 700;
+    if (qBlocks.length) {
+      at(delay, () => { qBlocks[0].classList.add('is-on'); armCta(); });
+    } else {
+      at(delay, showCta);
+    }
+  }
+
+  function runSequence() {
+    const chain = [{ el: introEl, text: cfg.intro || '' }].concat(
+      lineEls.map((el, i) => ({ el, text: (cfg.lines || [])[i] || '' }))
+    );
+    const gap = reduced ? 160 : 320;
+    let idx = 0;
+    const next = () => {
+      if (dead) return;
+      if (idx >= chain.length) { afterWords(); return; }
+      const item = chain[idx++];
+      typeInto(item.el, item.text, () => at(gap, next));
+    };
+    at(reduced ? 120 : 260, next);
+  }
+
+  /* a tap while a line is typing finishes it at once */
+  head.addEventListener('click', () => { if (typing) typing.finishNow(); });
+
+  function startFinale() {
+    if (finaleStarted || dead) return;
+    finaleStarted = true;
+    ctaEl.classList.remove('is-on');
+    ctaEl.style.display = 'none';
+    // the answered questions fold away so the bouquet gets the screen
+    questionsEl.style.maxHeight = questionsEl.scrollHeight + 'px';
+    questionsEl.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+      questionsEl.style.transition = 'max-height .8s ease, opacity .7s ease';
+      questionsEl.style.maxHeight = '0px';
+      questionsEl.style.opacity = '0';
+    });
+    tail.style.display = 'block';
+    stage.style.display = 'block';
+    layout();
+    t0 = 0;
+    raf = requestAnimationFrame(frame);
+    requestAnimationFrame(() => {
+      stage.classList.add('is-on');
+      if (!cfg.autoFinale) {
+        try { stage.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); } catch (e) {}
+      }
+    });
+    const settle = reduced ? 520 : T_BAKE + 420;
+    at(settle, () => closingEl.classList.add('is-on'));
+    at(settle + (reduced ? 300 : 900), () => replayEl.classList.add('is-on'));
+  }
+
+  ctaEl.addEventListener('click', startFinale);
+
+  function reset() {
+    timers.splice(0).forEach(clearTimeout);
+    clearTimeout(typeTimer);
+    clearTimeout(ctaTimer);
+    typing = null;
+    cancelAnimationFrame(raf);
+    finaleStarted = false;
+    introEl.classList.remove('is-on', 'is-typing');
+    lineEls.forEach((el) => el.classList.remove('is-on', 'is-typing'));
+    qBlocks.forEach((box) => {
+      box.classList.remove('is-on');
+      box.querySelectorAll('.bq-ans').forEach((b) => {
+        b.disabled = false;
+        b.classList.remove('is-chosen', 'is-faded');
+      });
+      box.querySelector('.bq-reply').classList.remove('is-on');
+      box.style.maxHeight = '';
+      box.style.overflow = '';
+      box.style.transition = '';
+      box.style.opacity = '';
+      box.style.marginTop = '';
+    });
+    ctaEl.classList.remove('is-on');
+    ctaEl.style.display = '';
+    questionsEl.style.transition = '';
+    questionsEl.style.maxHeight = '';
+    questionsEl.style.overflow = '';
+    questionsEl.style.opacity = '';
+    closingEl.classList.remove('is-on');
+    replayEl.classList.remove('is-on');
+    stage.classList.remove('is-on');
+    stage.style.display = 'none';
+    tail.style.display = 'none';
+    t0 = 0;
+    try { head.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); } catch (e) {}
+    runSequence();
+  }
+
+  replayEl.addEventListener('click', reset);
+
+  /* start ---------------------------------------------------------------- */
+  function start() {
+    if (started || dead) return;
+    started = true;
+    runSequence();
+  }
+
+  /* design previews only */
+  if (cfg.autoPlay) {
+    startFinale();
+  } else if (cfg.autoFinale || typeof cfg.autoFrame === 'number') {
+    startFinale();
+    cancelAnimationFrame(raf);
+    questionsEl.style.transition = 'none';
+    questionsEl.style.maxHeight = '0px';
+    questionsEl.style.overflow = 'hidden';
+    questionsEl.style.opacity = '0';
+    stage.style.transition = 'none';
+    stage.classList.add('is-on');
+    try { window.scrollTo(0, 0); } catch (e) {}
+    closingEl.style.transition = 'none';
+    replayEl.style.transition = 'none';
+    const T = typeof cfg.autoFrame === 'number' ? cfg.autoFrame : T_BAKE + 2400;
+    ctx.clearRect(0, 0, W, H);
+    drawBackdrop(T);
+    if (T < T_BAKE) drawFlight(T); else drawSettled(T);
+    drawMotes(T);
+    if (T > T_BUTTER) drawButterfly(T);
+    closingEl.classList.add('is-on');
+    replayEl.classList.add('is-on');
+  } else if (document.visibilityState === 'visible' && !document.hidden) start();
+
+  const onVis = () => { if (document.visibilityState === 'visible' && !started) start(); };
+  document.addEventListener('visibilitychange', onVis);
+
+  let resizeTimer = 0;
+  const onResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (!dead && finaleStarted) layout(); }, 180);
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  return function destroy() {
+    dead = true;
+    cancelAnimationFrame(raf);
+    timers.splice(0).forEach(clearTimeout);
+    clearTimeout(resizeTimer);
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('orientationchange', onResize);
+    root.innerHTML = '';
+  };
+}
+
+mountBouquet(document.getElementById('root'), CONFIG);
+</script>
+</body>
+</html>
