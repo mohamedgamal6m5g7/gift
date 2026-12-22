@@ -100,7 +100,7 @@ const CSS = `
 .bq-root{
   --bq-bg:#1b1428; --bq-ink:#fbf1f6; --bq-dim:#c9aec0; --bq-pink:#f0a2c6;
   --bq-line:rgba(255,255,255,.16); --bq-glow:rgba(255,150,200,.16);
-  background:radial-gradient(135% 95% at 50% 26%, #2e2042 0%, #221833 42%, #191125 100%); color:var(--bq-ink);
+  background:radial-gradient(120% 80% at 50% 18%, #3a2350 0%, #2a1a3c 38%, #1d1229 100%); color:var(--bq-ink);
   font-family:"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",-apple-system,system-ui,sans-serif;
   -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
   min-height:100%; overflow-x:hidden;
@@ -185,11 +185,11 @@ const PALETTES = {
   },
   /* A: pink and white lilies, mostly pink with a few white for light */
   pinkwhite: {
-    paper: [186, 118, 146], ribbon: [226, 178, 196],
-    leafA: [43, 100, 68], leafB: [86, 158, 104],
-    glow: [150, 60, 110], glow2: [80, 30, 70], shadow: [13, 7, 14],
-    baby: [255, 240, 246],
-    lily: { deep: [186, 44, 108], mid: [238, 150, 186], light: [252, 206, 226], tip: [255, 236, 244], edge: [255, 250, 253], throat: [146, 38, 88], stamen: [206, 112, 146], anther: [244, 170, 62] },
+    paper: [206, 92, 140], ribbon: [246, 150, 194],
+    leafA: [30, 116, 76], leafB: [98, 196, 128],
+    glow: [232, 74, 150], glow2: [116, 44, 128], shadow: [13, 7, 14],
+    baby: [255, 244, 249],
+    lily: { deep: [214, 24, 104], mid: [250, 110, 170], light: [255, 178, 212], tip: [255, 222, 238], edge: [255, 248, 252], throat: [170, 20, 84], stamen: [230, 88, 140], anther: [252, 176, 58] },
     lilyTones: {
       white: { deep: [224, 206, 188], mid: [250, 243, 232], light: [255, 253, 248], tip: [255, 255, 254], edge: [255, 255, 255], throat: [222, 198, 152], stamen: [244, 228, 196], anther: [246, 190, 84] },
     },
@@ -595,9 +595,9 @@ function paintReal(g, W, H, dpr, pal) {
   g.translate(gx0, gy0);
   g.scale(1, gry / grx);
   const glow = g.createRadialGradient(0, 0, grx * 0.05, 0, 0, grx);
-  glow.addColorStop(0, C(pal.glow, 0.40));
-  glow.addColorStop(0.45, C(pal.glow2, 0.20));
-  glow.addColorStop(0.78, C(pal.glow2, 0.06));
+  glow.addColorStop(0, C(pal.glow, 0.58));
+  glow.addColorStop(0.45, C(pal.glow2, 0.30));
+  glow.addColorStop(0.78, C(pal.glow2, 0.10));
   glow.addColorStop(1, C(pal.glow2, 0));
   g.fillStyle = glow;
   g.beginPath();
